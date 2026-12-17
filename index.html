@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f1720">
-<title>Operación Amigo Invisible</title>
-<meta name="description" content="Apúntate, escribe tu carta de deseos y descubre a quién le haces el regalo.">
+<title>Operación Amigo Circular</title>
+<meta name="description" content="Amigo Circular: se regala algo que ya tengas en casa y no uses. Prohibido comprar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&family=Special+Elite&family=Archivo:wght@400;500;600;700&display=swap">
@@ -98,8 +98,11 @@ details[open] summary{margin-bottom:12px}
 .agent.wait .seal{color:var(--stamp)}
 .progress{height:8px;background:var(--desk);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .progress span{display:block;height:100%;background:var(--ok);transition:width .4s}
+.nobuy{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;border:2px solid var(--stamp);border-radius:12px;padding:14px 16px;background:rgba(210,50,60,.12)}
+.nobuy b{font-family:var(--stencil);font-weight:900;font-size:28px;line-height:1;letter-spacing:.04em;text-transform:uppercase;color:#ff7b82}
+.nobuy span{flex:1 1 240px;min-width:0}
 .phase{display:flex;gap:14px;align-items:flex-start;border:1px dashed var(--line);border-radius:12px;padding:14px 16px;flex-wrap:wrap}
-.phase b:first-child{font-family:var(--stencil);font-weight:900;font-size:22px;letter-spacing:.04em;text-transform:uppercase;color:var(--lamp);white-space:nowrap}
+.phase>b{font-family:var(--stencil);font-weight:900;font-size:22px;letter-spacing:.04em;text-transform:uppercase;color:var(--lamp);white-space:nowrap}
 .phase span{flex:1 1 220px;min-width:0}
 
 /* PIN */
@@ -219,16 +222,15 @@ const API = "https://amigo-invisible.alvaroggcasarabonela.workers.dev";
 const PAGE = location.origin + location.pathname;
 const ME_KEY = "ai-me", ADMIN_KEY = "ai-admin";
 
+// Ideas para regalar sin gastar: cosas que ya están en casa o se hacen a mano
 const IDEAS = [
-  ["Calcetines absurdos a juego con su personalidad",7],["Bolsa de chuches de cuando erais pequeños",8],
-  ["Entrada de cine para la peli que espera",9],["Suculenta con maceta pintada por ti",10],
-  ["Libro de bolsillo de su autor favorito",11],["Taza con una foto vergonzosa del grupo",12],
-  ["Juego de cartas rápido (Dobble, Virus!)",13],["Pack de cervezas artesanas raras",14],
-  ["Botella térmica de acero",15],["Funko de su serie favorita",15],["Lámpara de luna o de nubes",17],
-  ["Camiseta con una frase mítica del grupo",18],["Batería externa para el móvil",18],
-  ["Puzzle de 500 piezas con una foto vuestra",20],["Manta de sofá gordita",20],["Mini proyector de estrellas",20],
-  ["Altavoz bluetooth pequeño",22],["Kit para hacer cócteles en casa",25],["Juego de mesa (Código Secreto, Exploding Kittens)",25],
-  ["Sudadera de su equipo favorito",30],["Escape room para dos",40],["Vale casero: una cena cocinada por ti",0]
+  "Un libro que ya leíste y le pega","Un juego de mesa que lleva años en el armario","Un videojuego o una peli que ya te has pasado",
+  "Una sudadera o chaqueta que ya no te pones","Una planta o un esqueje de las tuyas","Algo cocinado por ti con lo que haya en casa",
+  "Un bote de conserva, aceite o miel de casa","Una foto vuestra que tengas guardada, con un marco que no uses","Una taza bonita de las que sobran",
+  "Un cable, cargador o cacharro que funciona y no usas","Unos auriculares o un altavoz que tienes olvidados","Una gorra, bufanda o bolso sin estrenar",
+  "Un cómic o una colección que ya no miras","Una lámpara o un adorno que no te pega en el cuarto","Un balón o material de deporte parado",
+  "Ese regalo que te hicieron y nunca usaste","Un juguete o recuerdo de cuando erais pequeños","Una herramienta que tienes repetida",
+  "Una colonia o crema sin abrir","Un vale por una cena hecha por ti","Un vale por una tarde de ayuda con lo que necesite","Una lista de canciones con una nota explicando cada una"
 ];
 
 // ================== Utilidades ==================
@@ -244,8 +246,7 @@ const store = {
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const code = name => { let h=7; for(const c of name) h=(h*31+c.charCodeAt(0))>>>0; return "AG-"+String(h%900+100) };
 const fmtDate = iso => { if(!iso) return "por definir"; const d=new Date(iso+"T12:00:00"); return isNaN(d)?iso:d.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"}) };
-// Presupuesto o fecha vacíos = "por definir"
-const money = b => b ? `máximo ${b} €` : "por definir";
+const NOBUY = `<div class="nobuy"><b>Prohibido comprar</b><span>Regala algo que ya tengas en casa y no uses: un objeto, algo de valor, comida… Lo que sea, pero sin gastar dinero.</span></div>`;
 const daysTo = iso => { const d=new Date(iso+"T00:00:00"); if(isNaN(d)) return null; const t=new Date(); t.setHours(0,0,0,0); return Math.round((d-t)/864e5) };
 const safeUrl = u => { u=String(u||"").trim(); if(!u) return ""; if(!/^https?:\/\//i.test(u)) u="https://"+u;
   try{ const x=new URL(u); return /^https?:$/.test(x.protocol)&&x.hostname.includes(".") ? x.href : "" }catch{ return "" } };
@@ -308,16 +309,17 @@ async function renderHome(){
   <div class="strip"><span>Alto secreto</span><span>${esc(G.cfg.event)}</span><span>${d!=null&&d>=0?`Día D −${d}`:""}</span></div>
   <header class="hero">
     <span class="label">Operación</span>
-    <h1>Amigo<em>Invisible</em></h1>
+    <h1>Amigo<em>Circular</em></h1>
     <p>${G.drawn
       ? "El sorteo ya está hecho. Entra con tu nombre y tu PIN para abrir tu expediente y ver a quién le haces el regalo, con su carta de deseos."
-      : "Elige tu nombre, ponte un PIN y escribe tu carta: lo que te gustaría recibir, con enlaces y fotos. Cuando estéis todos, la central hace el sorteo."}</p>
+      : "Elige tu nombre, ponte un PIN y escribe tu carta: qué te vendría bien o qué te gusta. Cuando estéis todos, la central hace el sorteo."}</p>
   </header>
+  ${NOBUY}
   <div class="phase">
     <b>${G.drawn?"Fase 2":"Fase 1"}</b>
     <span>${G.drawn
-      ? `Sorteo hecho. Presupuesto: <b>${esc(money(G.cfg.budget))}</b>. Día del intercambio: <b>${esc(fmtDate(G.cfg.date))}</b>.`
-      : `Apuntaos y escribid vuestra carta. ${ready} de ${n} cartas listas. Presupuesto: <b>${esc(money(G.cfg.budget))}</b>. Día del intercambio: <b>${esc(fmtDate(G.cfg.date))}</b>.`}</span>
+      ? `Sorteo hecho. Día del intercambio: <b>${esc(fmtDate(G.cfg.date))}</b>.`
+      : `Apuntaos y escribid vuestra carta. ${ready} de ${n} cartas listas. Día del intercambio: <b>${esc(fmtDate(G.cfg.date))}</b>.`}</span>
   </div>
   <section class="panel" aria-labelledby="h-ag">
     <div class="head"><h2 id="h-ag">¿Quién eres?</h2><span class="label">${joined} de ${n} registrados</span></div>
@@ -431,7 +433,7 @@ function itemCard(x,i,edit){
       <div class="meta">${x.p?`<span class="pr">~${esc(x.p)} €</span>`:""}${x.u?`<span>${esc(host(x.u))}</span>`:""}</div>
       ${x.n?`<p class="note">${esc(x.n)}</p>`:""}
       <div class="acts">
-        ${x.u?`<a class="btn sm" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">Ver en la tienda</a>`:""}
+        ${x.u?`<a class="btn sm" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">Ver enlace</a>`:""}
         ${edit?`<button class="btn sm" type="button" data-up="${i}" ${i?"":"disabled"} aria-label="Subir prioridad">▲</button>
           <button class="btn sm" type="button" data-ed="${i}">Editar</button>
           <button class="btn sm" type="button" data-rm="${i}">Quitar</button>`:""}
@@ -457,16 +459,15 @@ function paneCarta(){
   $("#pane").innerHTML=`
   <section class="panel" aria-labelledby="h-c">
     <div class="head"><h2 id="h-c">Mi carta de deseos</h2><span class="save" id="sv">${C.it.length?"Guardada ✓":"Vacía"}</span></div>
-    <p class="note">Lo que te gustaría recibir. Tu amigo invisible la verá cuando se haga el sorteo, sin que tú sepas quién es. Lo que más ilusión te haga, arriba del todo. Se guarda sola.</p>
-    ${ME.data.drawn?`<p class="msg good">El sorteo ya está hecho. Si cambias algo, tu amigo invisible verá la versión nueva.</p>`:""}
+    ${NOBUY}
+    <p class="note">Cuenta qué te vendría bien o qué te gusta, para que alguien encuentre en su casa algo que te encaje. Mejor ideas abiertas que un modelo concreto. Tu amigo circular la verá cuando se haga el sorteo, sin que tú sepas quién es. Lo que más ilusión te haga, arriba del todo. Se guarda sola.</p>
+    ${ME.data.drawn?`<p class="msg good">El sorteo ya está hecho. Si cambias algo, tu amigo circular verá la versión nueva.</p>`:""}
     <div class="wl" id="wl"></div>
     <form class="wform" id="wf" autocomplete="off">
       <span class="label" id="wfh">Añadir un deseo</span>
       <div class="grid">
-        <div class="field"><label for="wt">Qué es *</label><input class="inp" id="wt" placeholder="Ej.: sudadera del Málaga" maxlength="80"></div>
-        <div class="field"><label for="wu">Enlace a la tienda</label><input class="inp" id="wu" inputmode="url" placeholder="https://www.amazon.es/…"></div>
-        <div class="field"><label for="wp">Precio aprox. (€)</label><input class="inp" id="wp" inputmode="decimal" placeholder="15" maxlength="8"></div>
-        <div class="field"><label for="wn">Detalles</label><input class="inp" id="wn" placeholder="Color, talla, modelo…" maxlength="120"></div>
+        <div class="field"><label for="wt">Qué me vendría bien o me gusta *</label><input class="inp" id="wt" placeholder="Ej.: novelas de misterio" maxlength="80"></div>
+        <div class="field"><label for="wn">Detalles</label><input class="inp" id="wn" placeholder="Para qué lo quiero, talla, gustos…" maxlength="120"></div>
       </div>
       <div class="photo-pick">
         <img class="thumb" id="wthumb" alt="Foto del deseo" hidden>
@@ -482,7 +483,7 @@ function paneCarta(){
       </div>
     </form>
     <details ${Object.values(C.f).some(Boolean)?"open":""}>
-      <summary>Más pistas para tu amigo invisible</summary>
+      <summary>Más pistas para tu amigo circular</summary>
       <div class="grid">
         <div class="field"><label for="w1">Me flipa…</label><textarea class="inp" id="w1"></textarea></div>
         <div class="field"><label for="w2">Me haría ilusión algo de…</label><textarea class="inp" id="w2"></textarea></div>
@@ -504,12 +505,12 @@ function paneCarta(){
   const draw=()=>{
     const wl=$("#wl");
     wl.innerHTML=C.it.length?C.it.map((x,i)=>itemCard(x,i,true)).join("")
-      :`<div class="wempty"><b>Tu carta está vacía</b><span>Añade abajo lo primero que te gustaría recibir. Si pegas el enlace de la tienda, tu amigo invisible podrá ir directo.</span></div>`;
+      :`<div class="wempty"><b>Tu carta está vacía</b><span>Añade abajo algo que te vendría bien o que te guste. Vale de segunda mano, casero o de comer.</span></div>`;
     fixImgs(wl);
     $$("[data-rm]",wl).forEach(b=>b.onclick=()=>{ C.it.splice(+b.dataset.rm,1); if(editing>=0) resetForm(); persist(); draw() });
     $$("[data-up]",wl).forEach(b=>b.onclick=()=>{ const i=+b.dataset.up; [C.it[i-1],C.it[i]]=[C.it[i],C.it[i-1]]; persist(); draw() });
     $$("[data-ed]",wl).forEach(b=>b.onclick=()=>{ const i=+b.dataset.ed, x=C.it[i]; editing=i;
-      $("#wt").value=x.t; $("#wu").value=x.u||""; $("#wp").value=x.p||""; $("#wn").value=x.n||""; setImg(x.i);
+      $("#wt").value=x.t; $("#wn").value=x.n||""; setImg(x.i);
       $("#wiu").value=x.i&&!x.i.startsWith("data:")?x.i:"";
       $("#wfh").textContent="Editando el deseo "+(i+1); $("#wsave").textContent="Guardar cambios"; $("#wcancel").hidden=false;
       $("#wf").scrollIntoView({behavior:reduced()?"auto":"smooth",block:"center"}); $("#wt").focus() });
@@ -526,11 +527,10 @@ function paneCarta(){
   $("#wcancel").onclick=()=>{ resetForm(); $("#wmsg").textContent="" };
   $("#wf").onsubmit=e=>{
     e.preventDefault(); const m=$("#wmsg"); m.className="msg";
-    const t=$("#wt").value.trim(); if(!t){ m.textContent="Pon al menos qué es."; $("#wt").focus(); return }
-    const raw=$("#wu").value.trim(), u=safeUrl(raw);
-    if(raw&&!u){ m.textContent="Ese enlace no parece una web. Cópialo entero desde la tienda."; $("#wu").focus(); return }
+    const t=$("#wt").value.trim(); if(!t){ m.textContent="Escribe al menos qué te vendría bien."; $("#wt").focus(); return }
     if(editing<0&&C.it.length>=20){ m.textContent="Máximo 20 deseos."; return }
-    const x={t,u,p:$("#wp").value.trim().replace(/[^\d.,]/g,""),n:$("#wn").value.trim(),i:img};
+    // enlace y precio ya no se piden, pero se conservan los de cartas antiguas
+    const prev=editing>=0?C.it[editing]:{}, x={t,u:prev.u||"",p:prev.p||"",n:$("#wn").value.trim(),i:img};
     if(editing>=0) C.it[editing]=x; else C.it.push(x);
     resetForm(); persist(); draw(); m.className="msg good"; m.textContent="Añadido.";
   };
@@ -589,7 +589,6 @@ async function openDossier(){
   }catch(e){
     $("#pane").innerHTML=`<p class="msg">No se ha podido abrir tu expediente. ${esc(e.message||"")}</p>`; return;
   }
-  const budget=parseFloat(String(d.cfg.budget).replace(",","."))||null;
   const tc=target.carta||{f:{},it:[]}; tc.it=tc.it||[]; const f=tc.f||{};
   const hasF=f.w1||f.w2||f.w3||f.w4;
   $("#pane").innerHTML=`
@@ -597,7 +596,7 @@ async function openDossier(){
     <div class="top">
       <dl class="kv">
         <dt>Agente</dt><dd>${esc(ME.name)}</dd>
-        <dt>Fondos</dt><dd>${esc(money(d.cfg.budget))}</dd>
+        <dt>Fondos</dt><dd>0 €: prohibido comprar</dd>
         <dt>Día D</dt><dd>${esc(fmtDate(d.cfg.date))}</dd>
       </dl>
       <span class="stamp">Confidencial</span>
@@ -619,8 +618,8 @@ async function openDossier(){
     </div>
   </article>
   <section class="panel" id="extras" hidden aria-labelledby="h-id">
-    <div class="head"><h2 id="h-id">Material de apoyo</h2><span class="label">${budget!=null?"hasta "+esc(d.cfg.budget)+" €":"ideas"}</span></div>
-    <p class="note">Más ideas por si su carta se te queda corta. Precios aproximados.</p>
+    <div class="head"><h2 id="h-id">Material de apoyo</h2><span class="label">Sin gastar nada</span></div>
+    <p class="note">Mira por casa: ideas por si su carta se te queda corta.</p>
     <div class="ideas" id="ideas"></div>
     <div class="row"><button class="btn sm" type="button" id="more">Otras ideas</button></div>
   </section>`;
@@ -645,7 +644,7 @@ async function openDossier(){
     if(revealed) return; revealed=true;
     cv.classList.add("gone"); $("#tip").textContent="Objetivo confirmado"; $("#skip").hidden=true;
     setTimeout(()=>{ $("#as").classList.add("on"); navigator.vibrate&&navigator.vibrate([40,40,80]); shreds(2200) },reduced()?0:350);
-    setTimeout(()=>{ $("#post").hidden=false; $("#extras").hidden=false; startCountdown(d.cfg.date); showIdeas(budget) },reduced()?0:900);
+    setTimeout(()=>{ $("#post").hidden=false; $("#extras").hidden=false; startCountdown(d.cfg.date); showIdeas() },reduced()?0:900);
   };
   cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); last=pos(e); scratch(last,[last[0]+.1,last[1]]) });
   cv.addEventListener("pointermove",e=>{ if(!last||revealed) return; const p=pos(e); scratch(last,p); last=p; if(++moves%12===0&&cleared()>.5) reveal() });
@@ -653,12 +652,11 @@ async function openDossier(){
   cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
   $("#skip").onclick=reveal;
   $("#hide").onclick=()=>renderAgent("obj");
-  $("#more").onclick=()=>showIdeas(budget);
+  $("#more").onclick=showIdeas;
 }
 
-function showIdeas(budget){
-  const pool=IDEAS.filter(([,p])=>budget==null||p<=budget);
-  $("#ideas").innerHTML=shuffle(pool).slice(0,6).map(([t,p])=>`<div class="idea"><span>${esc(t)}</span><span>${p?"~"+p+" €":"gratis"}</span></div>`).join("");
+function showIdeas(){
+  $("#ideas").innerHTML=shuffle(IDEAS).slice(0,6).map(t=>`<div class="idea">${esc(t)}</div>`).join("");
 }
 function startCountdown(iso){
   const el=$("#cd"); if(!el) return;
@@ -682,7 +680,7 @@ async function renderAdmin(){
   const c=A.cfg, n=A.people.length, joined=A.people.filter(p=>p.joined).length, ready=A.people.filter(p=>p.joined&&p.items).length;
   const missing=A.people.filter(p=>!p.joined).map(p=>p.name);
   const order=store.get("ai-order");
-  const invite=`🕵️ ${c.event}\nEntra, elige tu nombre, ponte un PIN y escribe tu carta de deseos (lo que te gustaría recibir, con enlaces y fotos). Cuando estemos todos, hago el sorteo.\n${PAGE}`;
+  const invite=`🕵️ ${c.event}\nEntra, elige tu nombre, ponte un PIN y escribe tu carta: qué te vendría bien o qué te gusta. Cuando estemos todos, hago el sorteo.\n🚫 Prohibido comprar: se regala algo que ya tengas en casa y no uses.\n${PAGE}`;
   $("#app").innerHTML=`
   <div class="strip"><span>Alto secreto</span><span>Central de operaciones</span><span>Organizador</span></div>
   <header class="head">
@@ -716,7 +714,6 @@ async function renderAdmin(){
     <div class="head"><h2 id="h-op">Ajustes</h2><span class="label">${A.drawn?"Agentes bloqueados por el sorteo":"Editables"}</span></div>
     <div class="grid">
       <div class="field"><label for="ev">Nombre en clave</label><input class="inp" id="ev" value="${esc(c.event)}"></div>
-      <div class="field"><label for="bu">Presupuesto máximo (€) · vacío = por definir</label><input class="inp" id="bu" inputmode="decimal" placeholder="Por definir" value="${esc(c.budget)}"></div>
       <div class="field"><label for="da">Día del intercambio (Día D) · vacío = por definir</label><input class="inp" id="da" type="date" value="${esc(c.date)}" ${A.sealed?"disabled":""}></div>
     </div>
     <label class="switch" for="mi"><input type="checkbox" id="mi" ${c.missions?"checked":""} ${A.drawn?"disabled":""}>
@@ -746,7 +743,7 @@ async function renderAdmin(){
       ${A.sealed
         ? `<p class="msg good">Sorteo sellado: ha llegado el Día D. El resultado ya no se puede deshacer ni repetir, y la fecha no se puede mover.</p>`
         : `<p class="note">Puedes deshacerlo hasta el día antes del Día D (${esc(fmtDate(c.date))}). Ese día el sorteo queda sellado para siempre.</p>`}
-      <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(`🕵️ ${c.event}\n¡Sorteo hecho! Entrad con vuestro nombre y PIN para ver a quién le hacéis el regalo:\n${PAGE}`)}" target="_blank" rel="noopener">Avisar al grupo</a>
+      <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(`🕵️ ${c.event}\n¡Sorteo hecho! Entrad con vuestro nombre y PIN para ver a quién le hacéis el regalo. Recordad: prohibido comprar.\n${PAGE}`)}" target="_blank" rel="noopener">Avisar al grupo</a>
         ${A.sealed?"":`<button class="btn sm ghost" id="undo">Deshacer el sorteo</button>`}</div>
       <div class="row" id="undoC" hidden><span>Se borrarán los resultados y habrá que sortear de nuevo. ¿Seguro?</span><button class="btn sm danger" id="undoY">Sí, deshacer</button><button class="btn sm" id="undoN">Cancelar</button></div>`
     :`
@@ -768,7 +765,7 @@ async function renderAdmin(){
   </section>
   <p class="foot">Central · ${esc(c.event)}</p>`;
 
-  const cfgBody=()=>{ const b={event:$("#ev").value.trim(),budget:$("#bu").value.trim(),missions:$("#mi").checked}; if(!A.sealed) b.date=$("#da").value; return b };
+  const cfgBody=()=>{ const b={event:$("#ev").value.trim(),missions:$("#mi").checked}; if(!A.sealed) b.date=$("#da").value; return b };
   const call=async(path,body,msgEl)=>{ try{ await api(path,body,key); renderAdmin() }catch(e){ $(msgEl).textContent=e.message } };
   $("#home").onclick=renderHome;
   $("#cpy").onclick=()=>{ const b=$("#cpy"); try{ navigator.clipboard.writeText(PAGE).then(()=>b.textContent="¡Copiado!",()=>b.textContent=PAGE) }catch{ b.textContent=PAGE } };

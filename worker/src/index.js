@@ -1,20 +1,21 @@
-// API del Amigo Invisible (Cloudflare Worker + D1)
+// API del Amigo Circular (Cloudflare Worker + D1)
 // - Cada participante reclama su nombre con un PIN y escribe su carta de deseos.
 // - El sorteo lo hace el Worker y guarda el resultado CIFRADO con la clave pública de cada uno:
 //   solo quien conoce el PIN puede leer a quién le ha tocado. Ni el organizador lo ve.
 
+// Ninguna misión puede obligar a comprar: todo sale de casa o se hace a mano.
 const MISSIONS = [
-  "El regalo tiene que llevar algo de color rojo.",
-  "Envuélvelo con papel de periódico.",
+  "El regalo o el envoltorio tiene que llevar algo rojo que ya tengas por casa.",
+  "Envuélvelo con papel de periódico, una bolsa o una tela que ya tengas.",
   "Mete dentro una nota escrita a mano con un recuerdo vuestro.",
   "Una parte del regalo tiene que estar hecha por ti.",
-  "Tiene que incluir algo que se pueda comer.",
+  "Incluye algo de comer hecho por ti o sacado de tu despensa.",
   "Mete el regalo dentro de otra caja que despiste.",
   "Escribe la tarjeta en verso, con rima.",
-  "Que lleve algo de Casarabonela o de Málaga.",
-  "El envoltorio tiene que ser lo más ridículo posible.",
-  "Que tenga que ver con una canción que le guste.",
-  "Incluye algo que le recuerde a cuando erais pequeños.",
+  "Incluye algo de Casarabonela que no cueste dinero: una foto, una piedra, una historia…",
+  "El envoltorio tiene que ser lo más ridículo posible, solo con cosas recicladas.",
+  "Escribe en la tarjeta un trozo de una canción que le guste.",
+  "Incluye un recuerdo de cuando erais pequeños: una foto, un dibujo o una anécdota escrita.",
   "Firma la tarjeta con un nombre en clave, nunca con el tuyo.",
   "Escóndele una pista falsa para que crea que eres otro."
 ];
@@ -49,7 +50,7 @@ function safeEq(a, b) {
 
 async function getCfg(env) {
   const r = await env.DB.prepare("SELECT v FROM kv WHERE k='cfg'").first();
-  return r ? JSON.parse(r.v) : { event: "Amigo Invisible 2026", budget: "20", date: "2026-12-24", missions: true, excl: [] };
+  return r ? JSON.parse(r.v) : { event: "Amigo Circular 2026", budget: "", date: "2026-12-24", missions: true, excl: [] };
 }
 async function isDrawn(env) {
   const r = await env.DB.prepare("SELECT v FROM kv WHERE k='drawn'").first();
@@ -183,7 +184,7 @@ export default {
           if (isSealed(cur, drawn) && c.date !== undefined && c.date !== cur.date)
             return err("Ya ha llegado el Día D y el sorteo está sellado: la fecha no se puede cambiar.", 403);
           const cfg = {
-            event: String(c.event ?? cur.event).slice(0, 60) || "Amigo Invisible",
+            event: String(c.event ?? cur.event).slice(0, 60) || "Amigo Circular",
             budget: String(c.budget ?? cur.budget).replace(/[^\d.,]/g, "").slice(0, 6),
             date: c.date === "" ? "" : /^\d{4}-\d{2}-\d{2}$/.test(c.date || "") ? c.date : cur.date,  // "" = por definir
             missions: c.missions === undefined ? cur.missions : !!c.missions,
